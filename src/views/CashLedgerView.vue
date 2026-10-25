@@ -72,6 +72,56 @@ const API =
 const transactions =
   ref([])
 
+// =========================
+// CASH MOVEMENTS FILTER
+// =========================
+//
+// Mga kategorya na makikita sa movements table. Hindi silang mutually
+// exclusive — ang Total Cash In/Out ay kasama ang mga sub-category.
+//
+const movementFilter = ref('all')
+
+const isGcashTx = t =>
+  (t.paymentMethod || 'Cash') === 'GCash'
+
+const MOVEMENT_FILTERS = [
+  { key: 'all', label: 'All' },
+  { key: 'cashSales', label: 'Cash Sales' },
+  { key: 'storeExpenses', label: 'Store-paid Expenses' },
+  { key: 'otherCashOut', label: 'Other Cash Out' },
+  { key: 'totalCashIn', label: 'Total Cash In' },
+  { key: 'totalCashOut', label: 'Total Cash Out' }
+]
+
+const movementPredicate = {
+  all: () => true,
+  cashSales: t =>
+    t.transactionType === 'Sale' &&
+    (t.paymentMethod || 'Cash') === 'Cash' &&
+    t.direction === 'IN',
+  storeExpenses: t => t.isExpense === true,
+  otherCashOut: t =>
+    !isGcashTx(t) && t.direction === 'OUT' && !t.isExpense,
+  totalCashIn: t => !isGcashTx(t) && t.direction === 'IN',
+  totalCashOut: t => !isGcashTx(t) && t.direction === 'OUT'
+}
+
+const filteredTransactions = computed(() => {
+  const fn =
+    movementPredicate[movementFilter.value] ||
+    movementPredicate.all
+  return transactions.value.filter(fn)
+})
+
+// Kabuuang halaga ng naka-filter na rows (IN dagdag, OUT bawas kapag All;
+// para sa iba, kabuuan ng mga tumutugmang amount).
+const filteredTotal = computed(() => {
+  return filteredTransactions.value.reduce(
+    (sum, t) => sum + Number(t.amount || 0),
+    0
+  )
+})
+
 const selectedDate =
   ref('')
 
@@ -1774,14 +1824,43 @@ onMounted(() => {
           <span
             class="text-xs font-bold px-3 py-1.5 rounded-full bg-gray-100 text-gray-600"
           >
-            {{ transactions.length }}
+            {{ filteredTransactions.length }}{{ movementFilter !== 'all' ? ' / ' + transactions.length : '' }}
             transaction{{
-              transactions.length === 1
+              filteredTransactions.length === 1
                 ? ''
                 : 's'
             }}
           </span>
 
+        </div>
+
+        <!-- FILTER CHIPS -->
+
+        <div
+          v-if="!loading && transactions.length > 0"
+          class="px-5 py-3 border-b border-gray-100 flex flex-wrap items-center gap-2"
+        >
+          <button
+            v-for="f in MOVEMENT_FILTERS"
+            :key="f.key"
+            type="button"
+            @click="movementFilter = f.key"
+            :class="[
+              'px-3 py-1.5 rounded-full text-xs font-bold transition-colors',
+              movementFilter === f.key
+                ? 'bg-gray-800 text-white'
+                : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
+            ]"
+          >
+            {{ f.label }}
+          </button>
+
+          <span
+            v-if="movementFilter !== 'all'"
+            class="ml-auto text-xs font-bold text-gray-500"
+          >
+            Total: ₱{{ formatMoney(filteredTotal) }}
+          </span>
         </div>
 
         <!-- LOADING -->
@@ -1828,9 +1907,19 @@ onMounted(() => {
           v-else
         >
 
+          <!-- FILTERED EMPTY -->
+
+          <div
+            v-if="filteredTransactions.length === 0"
+            class="p-10 text-center text-sm text-gray-400"
+          >
+            Walang transaction sa filter na ito.
+          </div>
+
           <!-- DESKTOP TABLE -->
 
           <div
+            v-else
             class="hidden md:block overflow-x-auto"
           >
 
@@ -1902,7 +1991,7 @@ onMounted(() => {
               >
 
                 <tr
-                  v-for="transaction in transactions"
+                  v-for="transaction in filteredTransactions"
                   :key="
                     transaction._id
                   "
@@ -2101,11 +2190,12 @@ onMounted(() => {
           <!-- MOBILE CARDS -->
 
           <div
+            v-if="filteredTransactions.length > 0"
             class="md:hidden divide-y divide-gray-100"
           >
 
             <div
-              v-for="transaction in transactions"
+              v-for="transaction in filteredTransactions"
               :key="
                 transaction._id
               "
