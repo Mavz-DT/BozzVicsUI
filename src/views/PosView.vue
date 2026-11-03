@@ -3406,7 +3406,7 @@ const handlePayment =
 
 
         alert(
-          `Unsettled delivery order saved!\nOrder ID: ${createdOrder._id}`
+          `Unsettled order saved!\nOrder ID: ${createdOrder._id}`
         )
 
       } else {

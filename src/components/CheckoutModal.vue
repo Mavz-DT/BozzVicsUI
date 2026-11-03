@@ -80,10 +80,8 @@ const isDelivery = computed(() => {
 })
 
 const isUnsettled = computed(() => {
-  return (
-    isDelivery.value &&
-    paymentStatus.value === 'Unsettled'
-  )
+  // Unsettled (pay later) ay para sa lahat ng order type na ngayon.
+  return paymentStatus.value === 'Unsettled'
 })
 
 /*
@@ -903,11 +901,9 @@ watch(
           </div>
 
 
-          <!-- DELIVERY PAYMENT STATUS -->
+          <!-- PAYMENT STATUS (Pay Now / Unsettled) — lahat ng order type -->
 
-          <div
-            v-if="isDelivery"
-          >
+          <div>
 
             <label
               class="block text-sm text-gray-700 font-bold mb-1.5"
@@ -1470,7 +1466,7 @@ watch(
             <p
               class="text-xs text-yellow-700 mt-0.5"
             >
-              This delivery order will be saved as Unsettled.
+              This order will be saved as Unsettled.
             </p>
 
           </div>

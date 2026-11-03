@@ -318,10 +318,22 @@ const filteredOrders =
         order.customer?.address?.toLowerCase() ||
         ''
 
+      // Para sa Dine-In / Take-Out: hanapin din by order type at Order #.
+      const orderType =
+        order.orderType?.toLowerCase() ||
+        ''
+
+      const orderNo =
+        order.orderNumber != null
+          ? String(order.orderNumber)
+          : ''
+
       return (
         customerName.includes(query) ||
         contact.includes(query) ||
-        address.includes(query)
+        address.includes(query) ||
+        orderType.includes(query) ||
+        orderNo.includes(query)
       )
     })
   })
@@ -2502,7 +2514,7 @@ onMounted(() => {
         <p
           class="text-sm text-gray-500 mt-1"
         >
-          Delivery orders waiting for payment.
+          Orders waiting for payment — Delivery, Dine-In, at Take-Out.
         </p>
 
       </div>
@@ -2625,7 +2637,7 @@ onMounted(() => {
           <p
             class="text-sm text-gray-500 mt-1"
           >
-            Delivery orders that still need payment.
+            Mga order na hindi pa bayad (Delivery, Dine-In, Take-Out).
           </p>
 
         </div>
@@ -2767,8 +2779,19 @@ onMounted(() => {
                     class="font-bold text-gray-800"
                   >
                     {{
-                      order.customer?.name ||
-                      '—'
+                      order.orderType === 'Delivery'
+                        ? (order.customer?.name || '—')
+                        : order.orderType
+                    }}
+                  </p>
+
+                  <p
+                    class="text-xs text-gray-500 mt-0.5"
+                  >
+                    {{
+                      order.orderType === 'Delivery'
+                        ? 'Delivery'
+                        : ('Order #' + (order.orderNumber ?? '—'))
                     }}
                   </p>
 
