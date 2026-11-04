@@ -1372,10 +1372,14 @@ const groupExpenses = (items, sortKey = 'cost') => {
     const nm = (it.name || '(walang pangalan)').trim()
     const key = nm.toLowerCase()
     if (!byCat[it.category][key]) {
-      byCat[it.category][key] = { name: nm, qty: 0, amount: 0 }
+      byCat[it.category][key] = { name: nm, qty: 0, amount: 0, estimate: false }
     }
     byCat[it.category][key].qty += Number(it.qty || 1)
     byCat[it.category][key].amount += Number(it.amount || 0)
+    // Markahan bilang estimate kung may estimate entry para sa item.
+    if (it.estimate) {
+      byCat[it.category][key].estimate = true
+    }
   })
 
   return EXPENSE_CATEGORY_ORDER
@@ -1385,7 +1389,8 @@ const groupExpenses = (items, sortKey = 'cost') => {
         .map(x => ({
           name: x.name,
           qty: x.qty,
-          amount: Math.round(x.amount * 100) / 100
+          amount: Math.round(x.amount * 100) / 100,
+          estimate: x.estimate
         }))
         .sort((a, b) =>
           sortKey === 'qty'
@@ -2602,9 +2607,10 @@ onMounted(() => {
                         <td class="pl-10 pr-4 py-1.5 text-gray-600">
                           <span class="inline-block w-3 text-[10px] text-gray-400">{{ isExpItemOpen('mtd-exp', g.category, it.name) ? '▾' : '▸' }}</span>
                           {{ it.name }}
+                          <span v-if="it.estimate" class="ml-1 px-1.5 py-0.5 rounded bg-yellow-100 text-yellow-700 text-[10px] font-bold align-middle">est.</span>
                         </td>
-                        <td class="px-4 py-1.5 text-right text-gray-700">{{ it.qty }}</td>
-                        <td class="px-4 py-1.5 text-right text-gray-700">{{ formatAmount(it.amount) }}</td>
+                        <td class="px-4 py-1.5 text-right" :class="it.estimate ? 'text-yellow-700' : 'text-gray-700'">{{ it.qty }}</td>
+                        <td class="px-4 py-1.5 text-right" :class="it.estimate ? 'text-yellow-700 font-semibold' : 'text-gray-700'">{{ formatAmount(it.amount) }}</td>
                       </tr>
                       <tr v-if="isExpItemOpen('mtd-exp', g.category, it.name)" class="bg-blue-50/30 border-b border-gray-100">
                         <td colspan="3" class="px-4 py-2">
