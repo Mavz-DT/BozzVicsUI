@@ -918,6 +918,67 @@ const toggleStatus =
   }
 
 // =====================================================
+// DELETE ITEM (permanente; blocked kung may records)
+// =====================================================
+
+const deleteItem =
+  async item => {
+    if (!item?._id) {
+      return
+    }
+
+    const confirmed =
+      window.confirm(
+        `PERMANENTENG burahin ang "${item.name}"?\n\n` +
+        `Hindi na ito mababawi. Kung may mga naitalang expense record na gumagamit nito, ` +
+        `hindi ito matatanggal — i-deactivate na lang.`
+      )
+
+    if (!confirmed) {
+      return
+    }
+
+    error.value =
+      ''
+
+    success.value =
+      ''
+
+    try {
+      await fetchJson(
+        `${API_URL}/${item._id}`,
+        {
+          method:
+            'DELETE',
+
+          headers: {
+            ...getAuthHeaders()
+          }
+        }
+      )
+
+      success.value =
+        'Expense item deleted.'
+
+      await fetchItems()
+
+      setTimeout(() => {
+        success.value =
+          ''
+      }, 3000)
+    } catch (err) {
+      console.error(
+        'Error deleting item:',
+        err
+      )
+
+      error.value =
+        err.message ||
+        'Failed to delete item.'
+    }
+  }
+
+// =====================================================
 // ON MOUNT
 // =====================================================
 
@@ -1733,6 +1794,17 @@ onMounted(() => {
                         ? 'Activate'
                         : 'Deactivate'
                     }}
+                  </button>
+
+                  <button
+                    @click="
+                      deleteItem(item)
+                    "
+                    type="button"
+                    class="px-3 py-1.5 rounded-lg bg-rose-100 text-rose-700 hover:bg-rose-200 font-semibold text-xs"
+                    title="Permanenteng burahin (hindi puwede kung may records)"
+                  >
+                    Delete
                   </button>
 
                 </div>
