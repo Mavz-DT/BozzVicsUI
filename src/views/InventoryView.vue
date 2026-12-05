@@ -198,6 +198,10 @@ const selectedMenu =
 const menuStockToAdd =
   ref('')
 
+// Adjust mode: 'add' = dagdag, 'deduct' = bawas, 'set' = itakda ang eksaktong bilang
+const menuStockMode =
+  ref('add')
+
 const isSavingMenuStock =
   ref(false)
 
@@ -1109,12 +1113,50 @@ const openMenuStockModal =
     menuStockToAdd.value =
       ''
 
+    menuStockMode.value =
+      'add'
+
     menuStockError.value =
       ''
 
     showMenuStockModal.value =
       true
   }
+
+// Preview ng magiging bagong stock base sa mode at quantity.
+const menuStockPreview =
+  computed(() => {
+    const current =
+      Number(
+        selectedMenu.value?.stock || 0
+      )
+
+    const qty =
+      Number(
+        menuStockToAdd.value
+      )
+
+    if (
+      menuStockToAdd.value === '' ||
+      !Number.isFinite(qty)
+    ) {
+      return null
+    }
+
+    if (
+      menuStockMode.value === 'add'
+    ) {
+      return current + qty
+    }
+
+    if (
+      menuStockMode.value === 'deduct'
+    ) {
+      return current - qty
+    }
+
+    return qty
+  })
 
 const closeMenuStockModal =
   (
@@ -1218,15 +1260,74 @@ const saveMenuStock =
         menuStockToAdd.value
       )
 
+    const mode =
+      menuStockMode.value
+
+    const current =
+      Number(
+        menu.stock || 0
+      )
+
+    // 'set' ay pwedeng 0; ang dagdag/bawas ay dapat > 0.
+    const minAllowed =
+      mode === 'set'
+        ? 0
+        : 1
+
     if (
+      menuStockToAdd.value === '' ||
       !Number.isInteger(
         quantity
       ) ||
-      quantity <= 0
+      quantity < minAllowed
     ) {
       menuStockError.value =
-        'Maglagay ng whole number greater than zero.'
+        mode === 'set'
+          ? 'Maglagay ng whole number (0 o higit pa).'
+          : 'Maglagay ng whole number greater than zero.'
 
+      return
+    }
+
+    let newStock =
+      current
+
+    if (mode === 'add') {
+      newStock =
+        current + quantity
+    } else if (
+      mode === 'deduct'
+    ) {
+      if (quantity > current) {
+        menuStockError.value =
+          `Hindi puwedeng bawasan nang higit sa kasalukuyang stock (${current} pcs).`
+
+        return
+      }
+
+      newStock =
+        current - quantity
+    } else {
+      newStock =
+        quantity
+    }
+
+    if (
+      newStock === current
+    ) {
+      menuStockError.value =
+        'Walang pagbabago sa stock.'
+
+      return
+    }
+
+    const confirmed =
+      window.confirm(
+        `I-update ang stock ng "${menu.name}"?\n\n` +
+        `${current} pcs → ${newStock} pcs`
+      )
+
+    if (!confirmed) {
       return
     }
 
@@ -1236,12 +1337,6 @@ const saveMenuStock =
 
       menuStockError.value =
         ''
-
-      const newStock =
-        Number(
-          menu.stock || 0
-        ) +
-        quantity
 
       await axios.put(
         `${API}/menus/${menu._id}`,
@@ -1256,7 +1351,7 @@ const saveMenuStock =
       )
 
       menuSuccess.value =
-        `${menu.name} stock updated successfully.`
+        `${menu.name} stock updated: ${current} → ${newStock} pcs.`
 
       closeMenuStockModal(true)
 
@@ -2268,7 +2363,7 @@ onMounted(
                       @click="openMenuStockModal(item)"
                       class="px-4 py-2 rounded-lg bg-emerald-600 text-white font-bold text-sm hover:bg-emerald-700"
                     >
-                      + Add Stock
+                      ± Adjust Stock
                     </button>
                   </td>
                 </tr>
@@ -2976,7 +3071,7 @@ onMounted(
             <h2
               class="text-xl font-black"
             >
-              Add Menu Stock
+              Adjust Menu Stock
             </h2>
 
             <p
@@ -3036,23 +3131,111 @@ onMounted(
             {{ menuStockError }}
           </div>
 
+          <!-- ADJUST MODE -->
           <div>
             <label
               class="block text-sm font-bold text-gray-700 mb-1"
             >
-              Quantity to Add
+              Uri ng Adjustment
+            </label>
+
+            <div
+              class="grid grid-cols-3 gap-2"
+            >
+              <button
+                type="button"
+                @click="menuStockMode = 'add'"
+                :class="[
+                  'py-2.5 rounded-xl font-bold text-sm border transition-colors',
+                  menuStockMode === 'add'
+                    ? 'bg-emerald-600 text-white border-emerald-600'
+                    : 'bg-white text-gray-600 border-gray-300 hover:bg-gray-50'
+                ]"
+              >
+                + Dagdag
+              </button>
+
+              <button
+                type="button"
+                @click="menuStockMode = 'deduct'"
+                :class="[
+                  'py-2.5 rounded-xl font-bold text-sm border transition-colors',
+                  menuStockMode === 'deduct'
+                    ? 'bg-red-600 text-white border-red-600'
+                    : 'bg-white text-gray-600 border-gray-300 hover:bg-gray-50'
+                ]"
+              >
+                − Bawas
+              </button>
+
+              <button
+                type="button"
+                @click="menuStockMode = 'set'"
+                :class="[
+                  'py-2.5 rounded-xl font-bold text-sm border transition-colors',
+                  menuStockMode === 'set'
+                    ? 'bg-blue-600 text-white border-blue-600'
+                    : 'bg-white text-gray-600 border-gray-300 hover:bg-gray-50'
+                ]"
+              >
+                = Itakda
+              </button>
+            </div>
+
+            <p
+              class="text-xs text-gray-500 mt-1.5"
+            >
+              {{
+                menuStockMode === 'add'
+                  ? 'Idadagdag sa kasalukuyang stock.'
+                  : menuStockMode === 'deduct'
+                    ? 'Ibabawas sa kasalukuyang stock (hal. maling input, sira, nawala).'
+                    : 'Ilalagay ang eksaktong bilang mula sa actual na bilang (physical count).'
+              }}
+            </p>
+          </div>
+
+          <div>
+            <label
+              class="block text-sm font-bold text-gray-700 mb-1"
+            >
+              {{
+                menuStockMode === 'add'
+                  ? 'Quantity to Add'
+                  : menuStockMode === 'deduct'
+                    ? 'Quantity to Deduct'
+                    : 'Bagong Stock (actual count)'
+              }}
             </label>
 
             <input
               v-model="menuStockToAdd"
               type="number"
-              min="1"
+              :min="menuStockMode === 'set' ? 0 : 1"
               step="1"
               inputmode="numeric"
               autofocus
               class="w-full px-4 py-4 text-xl font-bold border border-gray-300 rounded-xl outline-none focus:ring-2 focus:ring-emerald-500"
               placeholder="0"
             />
+          </div>
+
+          <!-- PREVIEW -->
+          <div
+            v-if="menuStockPreview !== null"
+            class="p-3 rounded-xl border text-sm font-bold flex items-center justify-between"
+            :class="
+              menuStockPreview < 0
+                ? 'bg-red-50 border-red-200 text-red-700'
+                : 'bg-gray-50 border-gray-200 text-gray-700'
+            "
+          >
+            <span>Bagong stock:</span>
+            <span>
+              {{ formatNumber(selectedMenu?.stock) }} pcs
+              →
+              {{ menuStockPreview < 0 ? 'Hindi puwede (negative)' : formatNumber(menuStockPreview) + ' pcs' }}
+            </span>
           </div>
 
           <div
@@ -3074,7 +3257,7 @@ onMounted(
               {{
                 isSavingMenuStock
                   ? 'Saving...'
-                  : 'Add Stock'
+                  : 'Save Adjustment'
               }}
             </button>
           </div>
