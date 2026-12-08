@@ -791,6 +791,82 @@ const markRiderSettlementPaid =
   }
 
 // =========================
+// DELETE UNSETTLED ORDER (ADMIN)
+// =========================
+
+const deletingOrderId =
+  ref(null)
+
+const deleteUnsettledOrder =
+  async order => {
+    if (
+      !isAdmin.value ||
+      !order?._id
+    ) {
+      return
+    }
+
+    const label =
+      order.orderType === 'Delivery'
+        ? `Delivery – ${order.customer?.name || 'walang pangalan'}`
+        : `${order.orderType} #${order.orderNumber ?? '—'}`
+
+    const confirmed =
+      window.confirm(
+        `I-delete ang unsettled order na ito?\n\n${label}\n${formatAmount(order.netAmount)}\n\nIbabalik ang stock at mabubura ang record. Hindi na ito maibabalik.`
+      )
+
+    if (!confirmed) {
+      return
+    }
+
+    try {
+      deletingOrderId.value =
+        order._id
+
+      error.value = ''
+      success.value = ''
+
+      const token =
+        authStore.getToken()
+
+      const res =
+        await axios.delete(
+          `${API}/orders/${order._id}`,
+          {
+            headers: {
+              Authorization:
+                `Bearer ${token}`
+            }
+          }
+        )
+
+      success.value =
+        res.data?.message ||
+        'Unsettled order deleted.'
+
+      await refreshOrders()
+
+      setTimeout(() => {
+        success.value = ''
+      }, 3000)
+    } catch (err) {
+      console.error(
+        'Error deleting unsettled order:',
+        err
+      )
+
+      error.value =
+        err.response?.data?.message ||
+        err.message ||
+        'Hindi ma-delete ang order.'
+    } finally {
+      deletingOrderId.value =
+        null
+    }
+  }
+
+// =========================
 // FORM VALIDATION
 // =========================
 
@@ -2918,6 +2994,42 @@ onMounted(() => {
                           stroke-linecap="round"
                           stroke-linejoin="round"
                           d="M12 6v12m-4-9h7a2 2 0 1 1 0 4H9a2 2 0 1 0 0 4h7"
+                        />
+
+                      </svg>
+
+                    </button>
+
+                    <!-- DELETE (ADMIN ONLY) -->
+
+                    <button
+                      v-if="isAdmin"
+                      @click="
+                        deleteUnsettledOrder(
+                          order
+                        )
+                      "
+                      type="button"
+                      title="Delete order (admin)"
+                      :disabled="
+                        deletingOrderId === order._id
+                      "
+                      class="p-2 rounded-lg text-red-600 hover:bg-red-50 transition-colors disabled:cursor-not-allowed disabled:opacity-60"
+                    >
+
+                      <svg
+                        xmlns="http://www.w3.org/2000/svg"
+                        fill="none"
+                        viewBox="0 0 24 24"
+                        stroke-width="2"
+                        stroke="currentColor"
+                        class="w-5 h-5"
+                      >
+
+                        <path
+                          stroke-linecap="round"
+                          stroke-linejoin="round"
+                          d="m14.74 9-.346 9m-4.788 0L9.26 9m9.968-3.21c.342.052.682.107 1.022.166m-1.022-.165L18.16 19.673a2.25 2.25 0 0 1-2.244 2.077H8.084a2.25 2.25 0 0 1-2.244-2.077L4.772 5.79m14.456 0a48.108 48.108 0 0 0-3.478-.397m-12 .562c.34-.059.68-.114 1.022-.165m0 0a48.11 48.11 0 0 1 3.478-.397m7.5 0v-.916c0-1.18-.91-2.164-2.09-2.201a51.964 51.964 0 0 0-3.32 0c-1.18.037-2.09 1.022-2.09 2.201v.916m7.5 0a48.667 48.667 0 0 0-7.5 0"
                         />
 
                       </svg>
