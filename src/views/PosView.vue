@@ -1015,6 +1015,53 @@ const handleOrderTypeChange =
 
 
 // =========================
+// CANCEL ORDER SETUP
+// =========================
+//
+// Ibalik sa simula (pagpili ng order type / order number) nang hindi
+// nagse-save. Hindi pa naka-reserve ang order number habang pumipili
+// pa lang, kaya local reset lang ito. May confirm kapag may laman ang cart.
+//
+const cancelOrderSetup =
+  () => {
+    if (
+      cartStore.cart.length > 0
+    ) {
+      const confirmed =
+        window.confirm(
+          'I-cancel ang order na ito? Mabubura ang mga item sa Current Order.'
+        )
+
+      if (!confirmed) {
+        return
+      }
+    }
+
+    cartStore.clearCart()
+
+    discountAmount.value =
+      0
+
+    orderType.value =
+      ''
+
+    selectedOrderNumber.value =
+      null
+
+    deliverySetupConfirmed.value =
+      false
+
+    resetDelivery()
+
+    // Ibalik sa itaas para makita agad ang pagpili ng order type.
+    window.scrollTo({
+      top: 0,
+      behavior: 'smooth'
+    })
+  }
+
+
+// =========================
 // RELEASE ORDER NUMBER
 // =========================
 
@@ -5298,16 +5345,7 @@ onMounted(
 
             <button
               type="button"
-              @click="
-                () => {
-                  cartStore.clearCart()
-                  discountAmount = 0
-                  orderType = ''
-                  selectedOrderNumber = null
-                  deliverySetupConfirmed = false
-                  resetDelivery()
-                }
-              "
+              @click="cancelOrderSetup"
               class="text-xs font-bold text-gray-500 hover:text-red-600"
             >
               Change Order Setup
@@ -5613,17 +5651,32 @@ onMounted(
 
         </div>
 
-        <button
-          @click="
-            cartStore.clearCart()
-          "
-          :disabled="
-            cart.length === 0
-          "
-          class="text-xs font-bold text-gray-500 hover:text-red-600 disabled:text-gray-300 transition-colors"
+        <div
+          class="flex items-center gap-2"
         >
-          Clear
-        </button>
+
+          <button
+            @click="
+              cartStore.clearCart()
+            "
+            :disabled="
+              cart.length === 0
+            "
+            class="text-xs font-bold text-gray-500 hover:text-red-600 disabled:text-gray-300 transition-colors px-2 py-1.5"
+          >
+            Clear
+          </button>
+
+          <button
+            v-if="isOrderSetupComplete"
+            type="button"
+            @click="cancelOrderSetup"
+            class="text-xs font-bold px-3 py-1.5 rounded-lg bg-red-50 text-red-600 border border-red-200 hover:bg-red-100 transition-colors"
+          >
+            Cancel Order
+          </button>
+
+        </div>
 
       </div>
 

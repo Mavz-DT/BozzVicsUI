@@ -3597,7 +3597,7 @@ onMounted(() => {
             <p
               class="text-[11px] md:text-xs text-white/70 mt-0.5"
             >
-              Record the payment for this delivery order.
+              Record the payment for this order.
             </p>
 
           </div>
@@ -3618,11 +3618,16 @@ onMounted(() => {
         <!-- MODAL BODY -->
 
         <div
-          class="flex-1 min-h-0 overflow-hidden px-3 py-3 sm:px-4 sm:py-4 md:px-5 md:py-4"
+          class="flex-1 min-h-0 overflow-y-auto md:overflow-hidden overscroll-contain px-3 py-3 sm:px-4 sm:py-4 md:px-5 md:py-4"
         >
 
+          <!--
+            Mobile/makitid na screen: isang column, scrollable ang buong body
+            (para makita ang buong keypad). Desktop: 2 columns, bawat isa may
+            sariling scroll kung kulang ang taas.
+          -->
           <div
-            class="grid grid-cols-1 md:grid-cols-2 gap-3 md:gap-4 h-full min-h-0"
+            class="grid grid-cols-1 md:grid-cols-2 gap-3 md:gap-4 md:h-full min-h-0"
           >
 
             <!-- ========================= -->
@@ -3630,7 +3635,7 @@ onMounted(() => {
             <!-- ========================= -->
 
             <div
-              class="min-w-0 min-h-0 overflow-hidden space-y-3"
+              class="min-w-0 min-h-0 md:overflow-y-auto space-y-3"
             >
 
               <!-- ERROR -->
@@ -4253,7 +4258,7 @@ onMounted(() => {
             <!-- ========================= -->
 
             <div
-              class="min-w-0 min-h-0 flex flex-col"
+              class="min-w-0 min-h-0 flex flex-col md:overflow-y-auto"
             >
 
               <!-- KEYPAD -->
