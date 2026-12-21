@@ -179,7 +179,7 @@ const isCashier =
 // =====================================================
 //
 // Cashier: makikita ang past 7 days (today + 6 araw pabalik),
-// pero ngayong araw LANG puwedeng mag-edit. Delete = Admin only.
+// pero ngayong araw LANG puwedeng mag-edit / mag-delete.
 // Ini-enforce din ito sa server.
 //
 
@@ -5281,10 +5281,24 @@ const editExpense =
 
 const deleteExpense =
   async expenseOrId => {
-    // Admin only ang delete (pati sa server).
+    // Admin: lahat. Cashier: ngayong araw lang (ini-enforce din sa server).
     if (
-      !isAdmin.value
+      !isAdmin.value &&
+      !isCashier.value
     ) {
+      return
+    }
+
+    if (
+      typeof expenseOrId ===
+        'object' &&
+      !canEditExpense(
+        expenseOrId
+      )
+    ) {
+      error.value =
+        'Expenses ngayong araw lang ang puwedeng i-delete.'
+
       return
     }
 
@@ -6919,7 +6933,7 @@ onMounted(async () => {
           v-if="!isViewingToday"
           class="block sm:inline sm:ml-1 text-xs text-blue-600"
         >
-          (history view — ngayong araw lang ang puwedeng i-edit)
+          (history view — ngayong araw lang ang puwedeng i-edit / i-delete)
         </span>
 
         <span
@@ -7616,7 +7630,9 @@ onMounted(async () => {
                     </button>
 
                     <button
-                      v-if="isAdmin"
+                      v-if="
+                        canEditExpense(exp)
+                      "
                       @click="
                         deleteExpense(exp)
                       "

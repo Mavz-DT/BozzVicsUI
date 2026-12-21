@@ -405,6 +405,46 @@ const formatExpenseChangeValue = (
   return value
 }
 
+const EXPENSE_SNAPSHOT_LABELS = {
+  name: 'Item',
+  category: 'Category',
+  cost: 'Cost',
+  qty: 'Qty',
+  unit: 'Unit',
+  remarks: 'Remarks',
+  date: 'Date',
+  paymentSource: 'Payment Source',
+  paymentStatus: 'Payment Status',
+  paidDate: 'Paid Date',
+  dueDate: 'Due Date',
+  expenseFrequency: 'Frequency',
+  laborType: 'Labor Type'
+}
+
+// Mga field na may laman lang ang ipapakita para sa deleted record.
+const getDeletedSnapshotRows = log => {
+  const before =
+    log?.before || {}
+
+  return Object.entries(
+    EXPENSE_SNAPSHOT_LABELS
+  )
+    .filter(
+      ([field]) =>
+        before[field] !== '' &&
+        before[field] !== null &&
+        before[field] !== undefined
+    )
+    .map(
+      ([field, label]) => ({
+        field,
+        label,
+        value:
+          before[field]
+      })
+    )
+}
+
 const handleDateChange = () => {
   fetchAuditRecords()
   fetchExpenseAuditLogs()
@@ -1283,13 +1323,13 @@ onMounted(() => {
               <h2
                 class="text-xl font-black text-gray-800"
               >
-                Edited Expenses
+                Edited / Deleted Expenses
               </h2>
 
               <p
                 class="text-sm text-gray-500 mt-1"
               >
-                Expense records na binago (Admin o Cashier) noong
+                Expense records na binago o binura (Admin o Cashier) noong
                 {{ selectedDate }}.
               </p>
 
@@ -1314,7 +1354,7 @@ onMounted(() => {
             v-else-if="expenseAuditLogs.length === 0"
             class="bg-white border border-gray-200 rounded-2xl p-8 text-center text-gray-500 text-sm"
           >
-            Walang na-edit na expense sa araw na ito.
+            Walang na-edit o na-delete na expense sa araw na ito.
           </div>
 
           <div
@@ -1341,6 +1381,17 @@ onMounted(() => {
                   <p
                     class="font-black text-gray-800 truncate"
                   >
+                    <span
+                      class="mr-1 px-2 py-0.5 rounded-full text-[10px] font-black align-middle"
+                      :class="
+                        log.action === 'Delete'
+                          ? 'bg-red-100 text-red-700'
+                          : 'bg-blue-100 text-blue-700'
+                      "
+                    >
+                      {{ log.action === 'Delete' ? 'DELETED' : 'EDITED' }}
+                    </span>
+
                     {{ log.expenseName || '—' }}
 
                     <span
@@ -1383,6 +1434,14 @@ onMounted(() => {
                 >
 
                   <span
+                    v-if="log.action === 'Delete'"
+                    class="text-sm font-bold whitespace-nowrap text-red-600 line-through"
+                  >
+                    {{ formatAmount(log.costBefore) }}
+                  </span>
+
+                  <span
+                    v-else
                     class="text-sm font-bold whitespace-nowrap"
                     :class="
                       Number(log.costAfter) === Number(log.costBefore)
@@ -1398,7 +1457,11 @@ onMounted(() => {
                   <span
                     class="text-xs font-bold text-gray-400"
                   >
-                    {{ (log.changes || []).length }} change(s)
+                    {{
+                      log.action === 'Delete'
+                        ? 'details'
+                        : `${(log.changes || []).length} change(s)`
+                    }}
                     {{ expandedExpenseLogId === log._id ? '▲' : '▼' }}
                   </span>
 
@@ -1411,7 +1474,41 @@ onMounted(() => {
                 class="border-t border-gray-100 overflow-x-auto"
               >
 
+                <!-- DELETE: snapshot ng binurang record -->
                 <table
+                  v-if="log.action === 'Delete'"
+                  class="w-full text-sm"
+                >
+
+                  <thead
+                    class="bg-gray-50 text-xs text-gray-500 uppercase"
+                  >
+                    <tr>
+                      <th class="px-4 py-2 text-left">Field</th>
+                      <th class="px-4 py-2 text-left">Deleted Value</th>
+                    </tr>
+                  </thead>
+
+                  <tbody
+                    class="divide-y divide-gray-100"
+                  >
+                    <tr
+                      v-for="row in getDeletedSnapshotRows(log)"
+                      :key="row.field"
+                    >
+                      <td class="px-4 py-2 font-bold text-gray-700 whitespace-nowrap">
+                        {{ row.label }}
+                      </td>
+                      <td class="px-4 py-2 text-red-600 break-words">
+                        {{ formatExpenseChangeValue(row, row.value) }}
+                      </td>
+                    </tr>
+                  </tbody>
+
+                </table>
+
+                <table
+                  v-else
                   class="w-full text-sm"
                 >
 
