@@ -32,6 +32,11 @@ const error = ref('')
 const selectedRecord = ref(null)
 const selectedRecordType = ref('')
 
+// Edited expenses (ExpenseAuditLog)
+const expenseAuditLogs = ref([])
+const expenseAuditError = ref('')
+const expandedExpenseLogId = ref(null)
+
 /*
 |--------------------------------------------------------------------------
 | API
@@ -327,8 +332,82 @@ const fetchAuditRecords = async () => {
   }
 }
 
+/*
+|--------------------------------------------------------------------------
+| Fetch Edited Expenses
+|--------------------------------------------------------------------------
+*/
+
+const fetchExpenseAuditLogs = async () => {
+  if (!selectedDate.value) {
+    return
+  }
+
+  expenseAuditError.value = ''
+
+  try {
+    const response =
+      await axios.get(
+        `${API}/expenses/audit-logs`,
+        {
+          params: {
+            date:
+              selectedDate.value
+          },
+
+          headers:
+            getAuthHeaders()
+        }
+      )
+
+    expenseAuditLogs.value =
+      normalizeArray(
+        response?.data?.logs
+      )
+  } catch (err) {
+    console.error(
+      'fetchExpenseAuditLogs error:',
+      err
+    )
+
+    expenseAuditLogs.value = []
+
+    expenseAuditError.value =
+      err?.response?.data?.message ||
+      err?.message ||
+      'Failed to load edited expenses.'
+  }
+}
+
+const toggleExpenseLog = id => {
+  expandedExpenseLogId.value =
+    expandedExpenseLogId.value === id
+      ? null
+      : id
+}
+
+const formatExpenseChangeValue = (
+  change,
+  value
+) => {
+  if (
+    value === '' ||
+    value === null ||
+    value === undefined
+  ) {
+    return '—'
+  }
+
+  if (change?.field === 'cost') {
+    return formatAmount(value)
+  }
+
+  return value
+}
+
 const handleDateChange = () => {
   fetchAuditRecords()
+  fetchExpenseAuditLogs()
 }
 
 /*
@@ -401,6 +480,7 @@ onMounted(() => {
     getTodayPhilippineDate()
 
   fetchAuditRecords()
+  fetchExpenseAuditLogs()
 })
 </script>
 
@@ -426,7 +506,7 @@ onMounted(() => {
         <p
           class="text-sm text-gray-500 mt-1"
         >
-          Review voided and edited orders.
+          Review voided and edited orders, and edited expenses.
           Admin access only.
         </p>
 
@@ -1181,6 +1261,192 @@ onMounted(() => {
                 </tbody>
 
               </table>
+
+            </div>
+
+          </div>
+
+        </section>
+
+        <!-- EDITED EXPENSES -->
+
+        <section
+          class="space-y-4 pt-4"
+        >
+
+          <div
+            class="flex items-center justify-between gap-3"
+          >
+
+            <div>
+
+              <h2
+                class="text-xl font-black text-gray-800"
+              >
+                Edited Expenses
+              </h2>
+
+              <p
+                class="text-sm text-gray-500 mt-1"
+              >
+                Expense records na binago (Admin o Cashier) noong
+                {{ selectedDate }}.
+              </p>
+
+            </div>
+
+            <span
+              class="px-3 py-1 rounded-full bg-amber-100 text-amber-700 text-xs font-black"
+            >
+              {{ expenseAuditLogs.length }}
+            </span>
+
+          </div>
+
+          <div
+            v-if="expenseAuditError"
+            class="bg-red-50 border border-red-200 text-red-700 p-4 rounded-xl text-sm font-medium"
+          >
+            {{ expenseAuditError }}
+          </div>
+
+          <div
+            v-else-if="expenseAuditLogs.length === 0"
+            class="bg-white border border-gray-200 rounded-2xl p-8 text-center text-gray-500 text-sm"
+          >
+            Walang na-edit na expense sa araw na ito.
+          </div>
+
+          <div
+            v-else
+            class="space-y-3"
+          >
+
+            <div
+              v-for="log in expenseAuditLogs"
+              :key="log._id"
+              class="bg-white border border-gray-200 rounded-2xl shadow-sm overflow-hidden"
+            >
+
+              <button
+                type="button"
+                @click="toggleExpenseLog(log._id)"
+                class="w-full text-left p-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 hover:bg-gray-50 transition-colors"
+              >
+
+                <div
+                  class="min-w-0"
+                >
+
+                  <p
+                    class="font-black text-gray-800 truncate"
+                  >
+                    {{ log.expenseName || '—' }}
+
+                    <span
+                      class="ml-1 text-xs font-bold text-gray-400"
+                    >
+                      {{ log.category }}
+                    </span>
+                  </p>
+
+                  <p
+                    class="text-xs text-gray-500 mt-0.5"
+                  >
+                    {{ formatDateTime(log.createdAt) }}
+                    · by
+                    <strong>{{ log.performedByName || '—' }}</strong>
+
+                    <span
+                      class="ml-1 px-2 py-0.5 rounded-full text-[10px] font-black"
+                      :class="
+                        log.performedByRole === 'Admin'
+                          ? 'bg-purple-100 text-purple-700'
+                          : 'bg-amber-100 text-amber-700'
+                      "
+                    >
+                      {{ log.performedByRole || '—' }}
+                    </span>
+
+                    <span
+                      v-if="log.expenseDate"
+                      class="ml-1"
+                    >
+                      · expense date {{ log.expenseDate }}
+                    </span>
+                  </p>
+
+                </div>
+
+                <div
+                  class="flex items-center gap-3 shrink-0"
+                >
+
+                  <span
+                    class="text-sm font-bold whitespace-nowrap"
+                    :class="
+                      Number(log.costAfter) === Number(log.costBefore)
+                        ? 'text-gray-500'
+                        : 'text-amber-700'
+                    "
+                  >
+                    {{ formatAmount(log.costBefore) }}
+                    →
+                    {{ formatAmount(log.costAfter) }}
+                  </span>
+
+                  <span
+                    class="text-xs font-bold text-gray-400"
+                  >
+                    {{ (log.changes || []).length }} change(s)
+                    {{ expandedExpenseLogId === log._id ? '▲' : '▼' }}
+                  </span>
+
+                </div>
+
+              </button>
+
+              <div
+                v-if="expandedExpenseLogId === log._id"
+                class="border-t border-gray-100 overflow-x-auto"
+              >
+
+                <table
+                  class="w-full text-sm"
+                >
+
+                  <thead
+                    class="bg-gray-50 text-xs text-gray-500 uppercase"
+                  >
+                    <tr>
+                      <th class="px-4 py-2 text-left">Field</th>
+                      <th class="px-4 py-2 text-left">From</th>
+                      <th class="px-4 py-2 text-left">To</th>
+                    </tr>
+                  </thead>
+
+                  <tbody
+                    class="divide-y divide-gray-100"
+                  >
+                    <tr
+                      v-for="change in log.changes || []"
+                      :key="change.field"
+                    >
+                      <td class="px-4 py-2 font-bold text-gray-700 whitespace-nowrap">
+                        {{ change.label || change.field }}
+                      </td>
+                      <td class="px-4 py-2 text-red-600 line-through break-words">
+                        {{ formatExpenseChangeValue(change, change.from) }}
+                      </td>
+                      <td class="px-4 py-2 text-green-700 font-semibold break-words">
+                        {{ formatExpenseChangeValue(change, change.to) }}
+                      </td>
+                    </tr>
+                  </tbody>
+
+                </table>
+
+              </div>
 
             </div>
 

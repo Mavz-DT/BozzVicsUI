@@ -175,6 +175,92 @@ const isCashier =
   })
 
 // =====================================================
+// CASHIER HISTORY / EDIT WINDOW
+// =====================================================
+//
+// Cashier: makikita ang past 7 days (today + 6 araw pabalik),
+// pero ngayong araw LANG puwedeng mag-edit. Delete = Admin only.
+// Ini-enforce din ito sa server.
+//
+
+const CASHIER_HISTORY_DAYS = 7
+
+const shiftDateString = (
+  dateString,
+  days
+) => {
+  const [y, m, d] =
+    String(dateString)
+      .split('-')
+      .map(Number)
+
+  const date =
+    new Date(
+      Date.UTC(y, m - 1, d)
+    )
+
+  date.setUTCDate(
+    date.getUTCDate() + days
+  )
+
+  return date
+    .toISOString()
+    .slice(0, 10)
+}
+
+const cashierMinDate =
+  computed(() => {
+    return shiftDateString(
+      getTodayPH(),
+      -(CASHIER_HISTORY_DAYS - 1)
+    )
+  })
+
+const cashierMaxDate =
+  computed(() => {
+    return getTodayPH()
+  })
+
+const isViewingToday =
+  computed(() => {
+    return (
+      selectedDate.value ===
+      getTodayPH()
+    )
+  })
+
+// Kasama sa "today" ang record kung ang date O paidDate ay ngayon.
+const isExpenseToday =
+  exp => {
+    const today =
+      getTodayPH()
+
+    return (
+      getDateOnly(
+        exp?.date ||
+        exp?.expenseDate ||
+        ''
+      ) === today ||
+      getDateOnly(
+        exp?.paidDate ||
+        ''
+      ) === today
+    )
+  }
+
+const canEditExpense =
+  exp => {
+    if (isAdmin.value) {
+      return true
+    }
+
+    return (
+      isCashier.value &&
+      isExpenseToday(exp)
+    )
+  }
+
+// =====================================================
 // EXPENSE TABS
 // =====================================================
 
@@ -4912,6 +4998,17 @@ const editExpense =
       return
     }
 
+    if (
+      !canEditExpense(
+        expense
+      )
+    ) {
+      error.value =
+        'Expenses ngayong araw lang ang puwedeng i-edit.'
+
+      return
+    }
+
     isEditMode.value =
       true
 
@@ -5184,11 +5281,9 @@ const editExpense =
 
 const deleteExpense =
   async expenseOrId => {
-    // Parehong admin at cashier ay pwedeng mag-delete (ang server ang
-    // nag-e-enforce ng limitasyon para sa cashier).
+    // Admin only ang delete (pati sa server).
     if (
-      !isAdmin.value &&
-      !isCashier.value
+      !isAdmin.value
     ) {
       return
     }
@@ -6761,6 +6856,29 @@ onMounted(async () => {
               class="border border-gray-300 rounded-lg p-2 text-sm outline-none focus:ring-2 focus:ring-blue-500"
             />
 
+            <!-- Cashier: past 7 days lang -->
+            <input
+              v-else-if="
+                isCashier
+              "
+              v-model="selectedDate"
+              type="date"
+              :min="cashierMinDate"
+              :max="cashierMaxDate"
+              @change="
+                () => {
+                  if (
+                    !selectedDate ||
+                    selectedDate < cashierMinDate ||
+                    selectedDate > cashierMaxDate
+                  ) {
+                    selectedDate = cashierMaxDate
+                  }
+                }
+              "
+              class="border border-gray-300 rounded-lg p-2 text-sm outline-none focus:ring-2 focus:ring-blue-500"
+            />
+
             <span
               v-else
               class="text-sm text-gray-500 font-medium p-2"
@@ -6791,11 +6909,25 @@ onMounted(async () => {
         class="px-4 py-3 bg-blue-50 border-b border-blue-100 text-sm text-blue-700"
       >
 
-        Showing today's allowed expense records for
+        Showing allowed expense records for
 
         <strong>
           {{ selectedDate }}
         </strong>
+
+        <span
+          v-if="!isViewingToday"
+          class="block sm:inline sm:ml-1 text-xs text-blue-600"
+        >
+          (history view — ngayong araw lang ang puwedeng i-edit)
+        </span>
+
+        <span
+          v-else
+          class="block sm:inline sm:ml-1 text-xs text-blue-600"
+        >
+          (makikita ang past 7 days gamit ang date picker)
+        </span>
 
       </div>
 
@@ -7446,6 +7578,9 @@ onMounted(async () => {
                   >
 
                     <button
+                      v-if="
+                        canEditExpense(exp)
+                      "
                       @click="
                         editExpense(exp)
                       "
@@ -7481,6 +7616,7 @@ onMounted(async () => {
                     </button>
 
                     <button
+                      v-if="isAdmin"
                       @click="
                         deleteExpense(exp)
                       "
