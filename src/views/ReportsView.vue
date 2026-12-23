@@ -1281,6 +1281,80 @@ const topMenus = computed(() => {
   )
 })
 
+// =========================
+// BEST SELLING SEARCH (auto-suggest)
+// =========================
+// Naka-base pa rin ang # (rank) sa buong listahan kahit naka-filter.
+
+const topSearch = ref('')
+const showTopSuggestions = ref(false)
+
+const normalizeSearch = value =>
+  String(value || '')
+    .toLowerCase()
+    .trim()
+
+const rankedTopMenus = computed(() => {
+  return topMenus.value.map((m, i) => ({
+    ...m,
+    rank: i + 1
+  }))
+})
+
+const filteredTopMenus = computed(() => {
+  const q =
+    normalizeSearch(topSearch.value)
+
+  if (!q) {
+    return rankedTopMenus.value
+  }
+
+  return rankedTopMenus.value.filter(m =>
+    normalizeSearch(m.name).includes(q)
+  )
+})
+
+const topSuggestions = computed(() => {
+  const q =
+    normalizeSearch(topSearch.value)
+
+  if (!q) {
+    return []
+  }
+
+  return rankedTopMenus.value
+    .filter(m =>
+      normalizeSearch(m.name).includes(q)
+    )
+    // Unahin ang nagsisimula sa hinahanap
+    .sort((a, b) => {
+      const aStarts =
+        normalizeSearch(a.name).startsWith(q) ? 0 : 1
+      const bStarts =
+        normalizeSearch(b.name).startsWith(q) ? 0 : 1
+
+      return aStarts - bStarts || a.rank - b.rank
+    })
+    .slice(0, 8)
+})
+
+const selectTopSuggestion = m => {
+  topSearch.value = m.name
+  showTopSuggestions.value = false
+}
+
+const clearTopSearch = () => {
+  topSearch.value = ''
+  showTopSuggestions.value = false
+}
+
+const hideTopSuggestionsLater = () => {
+  // delay para ma-click muna ang suggestion bago mawala
+  setTimeout(() => {
+    showTopSuggestions.value = false
+  }, 150)
+}
+
 const bottomMenus = computed(() => {
   return sortMenus(
     dailyBreakdown.value.menuSales || [],
@@ -2424,8 +2498,67 @@ onMounted(() => {
           </div>
 
           <template v-if="!isCollapsed('mtd-top')">
+
+          <!-- SEARCH -->
+          <div
+            v-if="topMenus.length > 0"
+            class="px-4 md:px-5 py-3 border-b border-gray-100"
+          >
+            <div class="relative max-w-md">
+              <input
+                v-model="topSearch"
+                type="text"
+                placeholder="Hanapin ang item..."
+                autocomplete="off"
+                @focus="showTopSuggestions = true"
+                @input="showTopSuggestions = true"
+                @blur="hideTopSuggestionsLater"
+                @keydown.enter.prevent="
+                  topSuggestions.length
+                    ? selectTopSuggestion(topSuggestions[0])
+                    : (showTopSuggestions = false)
+                "
+                @keydown.esc="showTopSuggestions = false"
+                class="w-full border border-gray-300 rounded-lg pl-3 pr-9 py-2 text-base md:text-sm outline-none focus:ring-2 focus:ring-blue-500"
+              />
+
+              <button
+                v-if="topSearch"
+                type="button"
+                @mousedown.prevent="clearTopSearch"
+                title="Clear"
+                class="absolute right-2 top-1/2 -translate-y-1/2 w-6 h-6 inline-flex items-center justify-center rounded-full text-gray-400 hover:bg-gray-100 hover:text-gray-700 font-bold"
+              >×</button>
+
+              <ul
+                v-if="showTopSuggestions && topSuggestions.length"
+                class="absolute z-20 mt-1 w-full bg-white border border-gray-200 rounded-lg shadow-lg max-h-64 overflow-y-auto"
+              >
+                <li
+                  v-for="m in topSuggestions"
+                  :key="`sugg-${m.menuId || m.name}`"
+                  @mousedown.prevent="selectTopSuggestion(m)"
+                  class="px-3 py-2 text-sm cursor-pointer hover:bg-blue-50 flex items-center justify-between gap-3"
+                >
+                  <span class="font-semibold text-gray-800 truncate">{{ m.name }}</span>
+                  <span class="text-xs text-gray-400 whitespace-nowrap">#{{ m.rank }} · {{ m.qty }} sold</span>
+                </li>
+              </ul>
+            </div>
+
+            <p
+              v-if="topSearch"
+              class="text-xs text-gray-500 mt-1.5"
+            >
+              {{ filteredTopMenus.length }} sa {{ topMenus.length }} item
+            </p>
+          </div>
+
           <div v-if="topMenus.length === 0" class="py-8 text-center text-gray-500 text-sm">
             Walang data.
+          </div>
+          <div v-else-if="filteredTopMenus.length === 0" class="py-8 text-center text-gray-500 text-sm">
+            Walang item na tugma sa "{{ topSearch }}".
           </div>
           <div v-else class="overflow-x-auto">
             <table class="w-full text-sm">
@@ -2439,11 +2572,11 @@ onMounted(() => {
               </thead>
               <tbody>
                 <tr
-                  v-for="(m, i) in topMenus"
+                  v-for="m in filteredTopMenus"
                   :key="`top-${m.menuId || m.name}`"
                   class="border-b border-gray-100"
                 >
-                  <td class="px-4 py-2 font-bold text-gray-400">{{ i + 1 }}</td>
+                  <td class="px-4 py-2 font-bold text-gray-400">{{ m.rank }}</td>
                   <td class="px-4 py-2 font-bold text-gray-800">{{ m.name }}</td>
                   <td class="px-4 py-2 text-right text-gray-700">{{ m.qty }}</td>
                   <td class="px-4 py-2 text-right font-black text-green-700">{{ formatAmount(m.sales) }}</td>
